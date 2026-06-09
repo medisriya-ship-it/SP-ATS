@@ -1,0 +1,212 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  HR_ADMIN
+  RECRUITMENT_MANAGER
+  RECRUITER
+  HIRING_MANAGER
+  INTERVIEW_PANEL
+  FINANCE
+  CLIENT_USER
+  CANDIDATE
+}
+
+enum JobType {
+  CLIENT
+  VENDOR
+  INTERNAL
+}
+
+enum JobStatus {
+  OPEN
+  PENDING_APPROVAL
+  ON_HOLD
+  CLOSED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum CandidateStatus {
+  NEW
+  SCREENED
+  SHORTLISTED
+  SUBMITTED_TO_CLIENT
+  INTERVIEW_SCHEDULED
+  INTERVIEW_COMPLETED
+  SELECTED
+  OFFERED
+  JOINED
+  REJECTED
+  WITHDRAWN
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum OfferStatus {
+  PENDING_APPROVAL
+  RELEASED
+  ACCEPTED
+  DECLINED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role
+  department   String?
+  createdAt    DateTime @default(now())
+  jobs         Job[]    @relation("RecruiterJobs")
+  candidates   Candidate[] @relation("RecruiterCandidates")
+  panelSlots   Interview[] @relation("PanelInterviews")
+}
+
+model Client {
+  id        String   @id @default(cuid())
+  name      String
+  industry  String
+  owner     String
+  status    String
+  jobs      Job[]
+  createdAt DateTime @default(now())
+}
+
+model Vendor {
+  id        String   @id @default(cuid())
+  name      String
+  category  String
+  contact   String
+  status    String
+  createdAt DateTime @default(now())
+}
+
+model Skill {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  category  String
+  demand    Int
+}
+
+model Job {
+  id            String      @id @default(cuid())
+  title         String
+  type          JobType
+  status        JobStatus
+  description   String
+  skills        String[]
+  experienceMin Int
+  experienceMax Int
+  salaryMin     Int
+  salaryMax     Int
+  location      String
+  priority      Priority
+  openings      Int
+  agingDays     Int
+  clientId      String?
+  client        Client?     @relation(fields: [clientId], references: [id])
+  recruiterId   String?
+  recruiter     User?       @relation("RecruiterJobs", fields: [recruiterId], references: [id])
+  pipelineItems PipelineItem[]
+  interviews    Interview[]
+  offers        Offer[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model Candidate {
+  id                String          @id @default(cuid())
+  name              String
+  email             String          @unique
+  phone             String
+  skills            String[]
+  experienceYears   Int
+  workAuthorization String
+  expectedRate      Int
+  availability      String
+  source            String
+  status            CandidateStatus
+  recruiterId       String?
+  recruiter         User?           @relation("RecruiterCandidates", fields: [recruiterId], references: [id])
+  pipelineItems     PipelineItem[]
+  interviews        Interview[]
+  offers            Offer[]
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+}
+
+model PipelineItem {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id])
+  jobId       String
+  job         Job       @relation(fields: [jobId], references: [id])
+  stage       String
+  matchScore  Int       @default(0)
+  notes       String?
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([candidateId, jobId])
+}
+
+model Interview {
+  id                 String          @id @default(cuid())
+  candidateId        String
+  candidate          Candidate       @relation(fields: [candidateId], references: [id])
+  jobId              String
+  job                Job             @relation(fields: [jobId], references: [id])
+  panelId            String
+  panel              User            @relation("PanelInterviews", fields: [panelId], references: [id])
+  scheduledAt        DateTime
+  mode               String
+  status             InterviewStatus
+  technicalScore     Int?
+  communicationScore Int?
+  clientFeedback     String?
+  recommendation     String?
+}
+
+model Offer {
+  id            String      @id @default(cuid())
+  candidateId   String
+  candidate     Candidate   @relation(fields: [candidateId], references: [id])
+  jobId         String
+  job           Job         @relation(fields: [jobId], references: [id])
+  type          String
+  amount        Int
+  joiningDate   DateTime
+  status        OfferStatus
+  acceptanceUrl String?
+  createdAt     DateTime    @default(now())
+}
+
+model Submission {
+  id          String   @id @default(cuid())
+  candidateId String
+  jobId       String
+  clientId    String
+  status      String
+  feedback    String?
+  rate        Int
+  agingDays   Int
+  createdAt   DateTime @default(now())
+
+  @@unique([candidateId, jobId, clientId])
+}
